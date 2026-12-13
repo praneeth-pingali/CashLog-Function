@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "CashLog_Function": {
+      "commandName": "Project",
+      "commandLineArgs": "--port 7068",
+      "launchBrowser": false
+    }
+  }
+}

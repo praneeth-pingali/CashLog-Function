@@ -1,0 +1,1659 @@
+{
+  "info": {
+    "name": "CashLog Function API & MCP",
+    "description": "Complete Postman collection for CashLog Azure Functions (.NET 10, Cosmos DB, Microsoft Entra ID).\n\nIncludes:\n1. Entra ID OAuth 2.0 token retrieval (Device Code flow + Authorization Code PKCE helper)\n2. All HTTP CRUD endpoints (Accounts, Categories, Transactions, Transfers, Stats, Me, Health)\n3. All MCP tools over Streamable HTTP (/runtime/webhooks/mcp)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:7068",
+      "type": "string"
+    },
+    {
+      "key": "tenantId",
+      "value": "YOUR_ENTRA_TENANT_ID",
+      "type": "string"
+    },
+    {
+      "key": "clientId",
+      "value": "YOUR_ENTRA_CLIENT_ID",
+      "type": "string"
+    },
+    {
+      "key": "scope",
+      "value": "api://{{clientId}}/user_impersonation openid profile email offline_access",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deviceCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mcpKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mcpSessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "toAccountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "transactionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Auth (Microsoft Entra ID)",
+      "description": "Get an Entra ID user access token.\n\nOption A (Device Code Flow - easiest for API/MCP testing):\n1. Set collection variables `tenantId`, `clientId`, and `scope`.\n2. Ensure 'Allow public client flows' is enabled on your Entra App Registration (Authentication -> Advanced settings).\n3. Run '1. Start Device Code Flow' -> open the verification_uri in browser and enter user_code.\n4. Run '2. Poll Device Code Token' -> automatically saves `accessToken` and `refreshToken`.\n\nOption B (Postman OAuth 2.0 UI):\nSwitch Collection Authorization tab from Bearer to OAuth 2.0 (Authorization Code with PKCE) using:\n- Auth URL: https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/authorize\n- Token URL: https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token\n- Scope: {{scope}}",
+      "item": [
+        {
+          "name": "1. Start Device Code Flow",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.device_code) {",
+                  "    pm.collectionVariables.set('deviceCode', res.device_code);",
+                  "    console.log('Open URL:', res.verification_uri, 'Code:', res.user_code);",
+                  "}",
+                  "pm.test('Device code issued', () => pm.expect(res.device_code).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{scope}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/devicecode",
+              "protocol": "https",
+              "host": [
+                "login",
+                "microsoftonline",
+                "com"
+              ],
+              "path": [
+                "{{tenantId}}",
+                "oauth2",
+                "v2.0",
+                "devicecode"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Poll Device Code Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.access_token);",
+                  "}",
+                  "if (res.refresh_token) {",
+                  "    pm.collectionVariables.set('refreshToken', res.refresh_token);",
+                  "}",
+                  "pm.test('Access token received', () => pm.expect(res.access_token).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "urn:ietf:params:oauth:grant-type:device_code",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "device_code",
+                  "value": "{{deviceCode}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+              "protocol": "https",
+              "host": [
+                "login",
+                "microsoftonline",
+                "com"
+              ],
+              "path": [
+                "{{tenantId}}",
+                "oauth2",
+                "v2.0",
+                "token"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Refresh Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.access_token);",
+                  "}",
+                  "if (res.refresh_token) {",
+                  "    pm.collectionVariables.set('refreshToken', res.refresh_token);",
+                  "}",
+                  "pm.test('Access token refreshed', () => pm.expect(res.access_token).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{refreshToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{scope}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+              "protocol": "https",
+              "host": [
+                "login",
+                "microsoftonline",
+                "com"
+              ],
+              "path": [
+                "{{tenantId}}",
+                "oauth2",
+                "v2.0",
+                "token"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. HTTP API",
+      "item": [
+        {
+          "name": "System",
+          "item": [
+            {
+              "name": "Health Check",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "health"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Current User (/api/me)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "me"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Stats",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/stats",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "stats"
+                  ],
+                  "query": [
+                    {
+                      "key": "year",
+                      "value": "2026",
+                      "disabled": true
+                    },
+                    {
+                      "key": "month",
+                      "value": "12",
+                      "disabled": true
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accounts",
+          "item": [
+            {
+              "name": "Create Account (Debit)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "    const res = pm.response.json();",
+                      "    pm.collectionVariables.set('accountId', res.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Checking\",\n  \"accountType\": \"Debit\",\n  \"balance\": 2500.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create Account (Credit / Transfer Target)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "    const res = pm.response.json();",
+                      "    pm.collectionVariables.set('toAccountId', res.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Credit Card\",\n  \"accountType\": \"Credit\",\n  \"balance\": 0.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List Accounts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Account by ID",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "{{accountId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update Account",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Primary Checking\",\n  \"accountType\": \"Debit\",\n  \"balance\": 3000.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "{{accountId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Transfer Between Accounts",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fromAccountId\": \"{{accountId}}\",\n  \"toAccountId\": \"{{toAccountId}}\",\n  \"amount\": 150.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts/transfer",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "transfer"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Delete Account",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "accounts",
+                    "{{accountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "true",
+                      "disabled": true
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "Create Category",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "    const res = pm.response.json();",
+                      "    pm.collectionVariables.set('categoryId', res.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Groceries\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List Categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Category by ID",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update Category",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Food & Groceries\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Delete Category",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories",
+                    "{{categoryId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "force",
+                      "value": "true",
+                      "disabled": true
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transactions",
+          "item": [
+            {
+              "name": "Create Transaction",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) {",
+                      "    const res = pm.response.json();",
+                      "    pm.collectionVariables.set('transactionId', res.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"Expense\",\n  \"accountId\": \"{{accountId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Weekly groceries\",\n  \"amount\": 84.50,\n  \"date\": \"2026-12-13T10:00:00Z\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/transactions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "transactions"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List Transactions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/transactions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "year",
+                      "value": "2026",
+                      "disabled": true
+                    },
+                    {
+                      "key": "month",
+                      "value": "12",
+                      "disabled": true
+                    },
+                    {
+                      "key": "categoryId",
+                      "value": "{{categoryId}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "category",
+                      "value": "Food & Groceries",
+                      "disabled": true
+                    },
+                    {
+                      "key": "accountId",
+                      "value": "{{accountId}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "Expense",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5",
+                      "disabled": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Transaction by ID",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "transactions",
+                    "{{transactionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update Transaction",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"Expense\",\n  \"accountId\": \"{{accountId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"description\": \"Updated grocery run\",\n  \"amount\": 95.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "transactions",
+                    "{{transactionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Delete Transaction",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "transactions",
+                    "{{transactionId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. MCP (Streamable HTTP)",
+      "description": "Tests every MCP tool via Azure Functions Streamable HTTP endpoint (/runtime/webhooks/mcp).\n\nNotes:\n- In Azure, if `webhookAuthorizationLevel` is System (default), set collection variable `mcpKey` to your `mcp_extension` system key.\n- Locally, leave `mcpKey` empty or omit it.\n- Run '0. Initialize MCP Session' first if stateful session headers are used.",
+      "item": [
+        {
+          "name": "Protocol",
+          "item": [
+            {
+              "name": "0. Initialize MCP Session",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const sessionId = pm.response.headers.get('Mcp-Session-Id');",
+                      "if (sessionId) {",
+                      "    pm.collectionVariables.set('mcpSessionId', sessionId);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"2025-03-26\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"postman\",\n      \"version\": \"1.0.0\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "1. Send notifications/initialized",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}",
+                    "disabled": true
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"method\": \"notifications/initialized\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. List MCP Tools (tools/list)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}",
+                    "disabled": true
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 2,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "User & Stats",
+          "item": [
+            {
+              "name": "get_current_user",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 10,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_current_user\",\n    \"arguments\": {}\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "get_stats",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 11,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_stats\",\n    \"arguments\": {\n      \"year\": 2026,\n      \"month\": 12\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accounts",
+          "item": [
+            {
+              "name": "create_account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 20,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"create_account\",\n    \"arguments\": {\n      \"name\": \"Wallet\",\n      \"accountType\": \"Debit\",\n      \"balance\": 500\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "list_accounts",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 21,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_accounts\",\n    \"arguments\": {}\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "get_account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 22,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_account\",\n    \"arguments\": {\n      \"accountId\": \"{{accountId}}\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "update_account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 23,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"update_account\",\n    \"arguments\": {\n      \"accountId\": \"{{accountId}}\",\n      \"name\": \"Primary Wallet\",\n      \"accountType\": \"Debit\",\n      \"balance\": 750\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "transfer_between_accounts",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 24,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"transfer_between_accounts\",\n    \"arguments\": {\n      \"fromAccountId\": \"{{accountId}}\",\n      \"toAccountId\": \"{{toAccountId}}\",\n      \"amount\": 50\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "delete_account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 25,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"delete_account\",\n    \"arguments\": {\n      \"accountId\": \"{{accountId}}\",\n      \"force\": false\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "create_category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 30,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"create_category\",\n    \"arguments\": {\n      \"name\": \"Dining\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "list_categories",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 31,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_categories\",\n    \"arguments\": {}\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "get_category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 32,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_category\",\n    \"arguments\": {\n      \"categoryId\": \"{{categoryId}}\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "update_category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 33,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"update_category\",\n    \"arguments\": {\n      \"categoryId\": \"{{categoryId}}\",\n      \"name\": \"Restaurants & Dining\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "delete_category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"delete_category\",\n    \"arguments\": {\n      \"categoryId\": \"{{categoryId}}\",\n      \"force\": false\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transactions",
+          "item": [
+            {
+              "name": "create_transaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 40,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"create_transaction\",\n    \"arguments\": {\n      \"amount\": 24.75,\n      \"type\": \"Expense\",\n      \"accountId\": \"{{accountId}}\",\n      \"categoryId\": \"{{categoryId}}\",\n      \"description\": \"Lunch\",\n      \"date\": \"2026-12-13T12:00:00Z\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "list_transactions",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 41,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"list_transactions\",\n    \"arguments\": {\n      \"year\": 2026,\n      \"month\": 12,\n      \"limit\": 10\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "get_transaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 42,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"get_transaction\",\n    \"arguments\": {\n      \"transactionId\": \"{{transactionId}}\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "update_transaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 43,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"update_transaction\",\n    \"arguments\": {\n      \"transactionId\": \"{{transactionId}}\",\n      \"amount\": 30.00,\n      \"description\": \"Lunch updated\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "delete_transaction",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "x-functions-key",
+                    "value": "{{mcpKey}}",
+                    "disabled": true
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 44,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"delete_transaction\",\n    \"arguments\": {\n      \"transactionId\": \"{{transactionId}}\"\n    }\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/runtime/webhooks/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "runtime",
+                    "webhooks",
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
