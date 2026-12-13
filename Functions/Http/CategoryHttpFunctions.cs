@@ -11,7 +11,7 @@ public sealed class CategoryHttpFunctions(CashLogService service, EntraAuthServi
 {
     [Function("ListCategoriesHttp")]
     public Task<HttpResponseData> ListCategories(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "categories")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/categories")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -21,7 +21,7 @@ public sealed class CategoryHttpFunctions(CashLogService service, EntraAuthServi
 
     [Function("GetCategoryHttp")]
     public Task<HttpResponseData> GetCategory(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "categories/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/categories/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -32,7 +32,7 @@ public sealed class CategoryHttpFunctions(CashLogService service, EntraAuthServi
 
     [Function("CreateCategoryHttp")]
     public Task<HttpResponseData> CreateCategory(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "categories")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "api/categories")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -43,7 +43,7 @@ public sealed class CategoryHttpFunctions(CashLogService service, EntraAuthServi
 
     [Function("UpdateCategoryHttp")]
     public Task<HttpResponseData> UpdateCategory(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "categories/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "api/categories/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -55,7 +55,7 @@ public sealed class CategoryHttpFunctions(CashLogService service, EntraAuthServi
 
     [Function("DeleteCategoryHttp")]
     public Task<HttpResponseData> DeleteCategory(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "categories/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "api/categories/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>

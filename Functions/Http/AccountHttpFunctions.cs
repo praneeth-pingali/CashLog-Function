@@ -11,7 +11,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 {
     [Function("ListAccountsHttp")]
     public Task<HttpResponseData> ListAccounts(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "accounts")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/accounts")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -21,7 +21,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 
     [Function("GetAccountHttp")]
     public Task<HttpResponseData> GetAccount(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "accounts/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/accounts/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -32,7 +32,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 
     [Function("CreateAccountHttp")]
     public Task<HttpResponseData> CreateAccount(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "accounts")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "api/accounts")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -43,7 +43,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 
     [Function("UpdateAccountHttp")]
     public Task<HttpResponseData> UpdateAccount(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "accounts/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "api/accounts/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -55,7 +55,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 
     [Function("DeleteAccountHttp")]
     public Task<HttpResponseData> DeleteAccount(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "accounts/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "api/accounts/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -67,7 +67,7 @@ public sealed class AccountHttpFunctions(CashLogService service, EntraAuthServic
 
     [Function("TransferAccountsHttp")]
     public Task<HttpResponseData> Transfer(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "accounts/transfer")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "api/accounts/transfer")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {

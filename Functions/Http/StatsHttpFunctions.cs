@@ -10,19 +10,19 @@ public sealed class StatsHttpFunctions(CashLogService service, EntraAuthService 
 {
     [Function("HealthHttp")]
     public Task<HttpResponseData> Health(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "health")] HttpRequestData req) =>
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/health")] HttpRequestData req) =>
         HttpHelpers.JsonAsync(req, HttpStatusCode.OK, new { status = "ok" });
 
     [Function("MeHttp")]
     public Task<HttpResponseData> Me(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "me")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/me")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, user =>
             HttpHelpers.JsonAsync(req, HttpStatusCode.OK, user), ct);
 
     [Function("GetStatsHttp")]
     public Task<HttpResponseData> GetStats(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "stats")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/stats")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {

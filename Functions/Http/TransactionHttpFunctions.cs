@@ -11,7 +11,7 @@ public sealed class TransactionHttpFunctions(CashLogService service, EntraAuthSe
 {
     [Function("ListTransactionsHttp")]
     public Task<HttpResponseData> ListTransactions(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "transactions")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/transactions")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -30,7 +30,7 @@ public sealed class TransactionHttpFunctions(CashLogService service, EntraAuthSe
 
     [Function("GetTransactionHttp")]
     public Task<HttpResponseData> GetTransaction(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "transactions/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/transactions/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -41,7 +41,7 @@ public sealed class TransactionHttpFunctions(CashLogService service, EntraAuthSe
 
     [Function("CreateTransactionHttp")]
     public Task<HttpResponseData> CreateTransaction(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "transactions")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "api/transactions")] HttpRequestData req,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
         {
@@ -52,7 +52,7 @@ public sealed class TransactionHttpFunctions(CashLogService service, EntraAuthSe
 
     [Function("UpdateTransactionHttp")]
     public Task<HttpResponseData> UpdateTransaction(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "transactions/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", "patch", Route = "api/transactions/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
@@ -64,7 +64,7 @@ public sealed class TransactionHttpFunctions(CashLogService service, EntraAuthSe
 
     [Function("DeleteTransactionHttp")]
     public Task<HttpResponseData> DeleteTransaction(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "transactions/{id}")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "api/transactions/{id}")] HttpRequestData req,
         string id,
         CancellationToken ct) =>
         HttpHelpers.ExecuteAsync(req, auth, async user =>
